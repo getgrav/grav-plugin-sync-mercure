@@ -1,3 +1,10 @@
+# v1.2.5
+## 12/02/2026
+
+1. [](#bugfix)
+    * A channel's subscriber JWT is now issued only when the channel allows the user to subscribe, so a consumer handing out the client config can no longer give a private channel's stream to someone the channel refuses
+    * `/sync/mercure/token` now honors the page's own read rules as well as `api.pages.read`, so a page that denies an account reading it no longer hands that account its editing room
+
 # v1.2.4
 ## 10/22/2026
 

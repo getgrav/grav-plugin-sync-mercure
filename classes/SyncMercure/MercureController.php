@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grav\Plugin\SyncMercure;
 
 use Grav\Plugin\Api\Controllers\AbstractApiController;
+use Grav\Plugin\Api\Exceptions\ForbiddenException;
 use Grav\Plugin\Api\Exceptions\NotFoundException;
 use Grav\Plugin\Api\Exceptions\ValidationException;
 use Grav\Plugin\Api\Response\ApiResponse;
@@ -23,7 +24,8 @@ use Psr\Http\Message\ServerRequestInterface;
  *     in grav-plugin-sync's SyncController also reflects mercure
  *     availability via the onSyncCapabilities event).
  *
- * Security: same gate as pulling content. We refuse to issue a
+ * Security: same gate as pulling content (api.pages.read plus the page's
+ * own read rules). We refuse to issue a
  * subscriber JWT for a page the user can't read, so an authenticated
  * user can't sneak into another room by guessing its id.
  */
@@ -52,6 +54,13 @@ class MercureController extends AbstractApiController
         if (!$page) {
             throw new NotFoundException("Page not found at route: {$route}");
         }
+
+        // The account may read pages in general; this page's own rules may
+        // still refuse it. Scope caps and the api.access gate apply as well.
+        if (!method_exists($this, 'authorizePageAction')) {
+            throw new ForbiddenException('Room tokens need API plugin 1.0.16 or newer.');
+        }
+        $this->authorizePageAction($request, $page, 'read', 'api.pages.read');
 
         /** @var RoomRegistry $rooms */
         $rooms = $this->grav['sync_rooms'];
