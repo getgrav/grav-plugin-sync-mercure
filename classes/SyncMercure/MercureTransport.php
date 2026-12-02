@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Grav\Plugin\SyncMercure;
 
+use Grav\Common\Grav;
 use Grav\Common\User\Interfaces\UserInterface;
 use Grav\Plugin\Sync\Channel;
 use Grav\Plugin\Sync\Message\AwarenessMessage;
@@ -28,7 +29,7 @@ use Grav\Plugin\Sync\Transport\TransportInterface;
  * Every channel publishes private. Mercure hands a public update to any
  * subscriber of the topic, JWT or not, so a public publish would bypass the
  * channel's authCallback entirely. Clients get their config (and JWT) only
- * after the channel admits them, and the JWT names exactly the channel's
+ * when the channel allows them to subscribe, and the JWT names exactly the channel's
  * topics. Channels with no authCallback are private too: their subscribers
  * get a JWT all the same, so nothing is lost.
  */
@@ -108,6 +109,11 @@ final class MercureTransport implements TransportInterface
     public function clientConfig(Channel $channel, ?UserInterface $user): array
     {
         if (!$this->isAvailable()) {
+            return [];
+        }
+        // The JWT is a subscription: never issue one the channel would
+        // refuse. No config here means the consumer falls back to polling.
+        if (!$this->subscribeAllowed($channel, $user)) {
             return [];
         }
 
@@ -223,6 +229,18 @@ final class MercureTransport implements TransportInterface
             return substr($channelId, strlen(self::EDITOR_PRO_PREFIX));
         }
         return $channelId;
+    }
+
+    /** Sync's own access check for the channel; anything unexpected denies. */
+    private function subscribeAllowed(Channel $channel, ?UserInterface $user): bool
+    {
+        try {
+            /** @var \Grav\Plugin\Sync\Sync $sync */
+            $sync = Grav::instance()['sync'];
+            return $sync->checkAccess($channel->id, $user, 'subscribe');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     private function resolveUserId(?UserInterface $user): string
